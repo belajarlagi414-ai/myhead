@@ -1,5 +1,5 @@
 /* Service worker: hanya aset tampilan. Data bayi dan panggilan ke Apps Script TIDAK pernah disimpan di sini. */
-const VERSI = 'myhead-1.0.0';
+const VERSI = 'myhead-1.0.1';
 const ASET = ['./', './index.html', './css/gaya.css', './js/config.js', './js/ikon.js', './js/inti.js', './js/audio.js', './js/ilustrasi.js', './js/halaman.js', './js/halaman2.js', './js/app.js', './manifest.json', './font/nunito.woff2', './font/baloo2.woff2', './img/momo.webp', './img/momo-kecil.webp', './img/ikon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSI).then((c) => c.addAll(ASET.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('myhead-') && x !== VERSI).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });

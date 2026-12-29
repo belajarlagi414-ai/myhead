@@ -1,6 +1,9 @@
 /* inti.js — pembantu, sesi, API, lapisan data (cache instan), antrean offline. */
-var CFG = window.APP_CONFIG || {}, VERSI = '1.0.0';
-var DEMO = !!window.APP_CONFIG && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(CFG.GAS_URL || '') && !/^http:\/\/localhost/.test(CFG.GAS_URL || '') || /[?&]demo/.test(location.search);
+var CFG = window.APP_CONFIG || {}, VERSI = '1.0.1';
+/* Ambil URL /exec dari teks apa pun, sehingga spasi atau kelebihan tempel tidak merusak aplikasi */
+function cariUrl(t) { var m = String(t || '').match(/https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec/); return m ? m[0] : ''; }
+CFG.GAS_URL = cariUrl(CFG.GAS_URL) || CFG.GAS_URL || '';
+var DEMO = !!window.APP_CONFIG && !cariUrl(CFG.GAS_URL) && !/^http:\/\/localhost/.test(CFG.GAS_URL || '') || /[?&]demo/.test(location.search);
 var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 function H(v) { return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function I(n, k) { return '<svg class="i ' + (k || '') + '" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }

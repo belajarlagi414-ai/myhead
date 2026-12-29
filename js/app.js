@@ -64,7 +64,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pasangTema
   };
   AKSI.muatUlang = function () { location.reload(); };
   var sisa = function () { Data.prefetch(Sesi.daftarAwal().slice(1).concat(Sesi.me.izin_foto ? [['getSetFoto', {}], ['getUkuran', {}]] : [])); }; Sesi.sisa = sisa;
-  if (!window.APP_CONFIG) { AKSI.muatUlang = function () { location.reload(); }; $('#app').innerHTML = '<main id="isi" style="padding-top:20vh">' + kosong('Pengaturan aplikasi belum termuat. Periksa internet lalu coba lagi.', '<button class="t" data-a="muatUlang">Coba lagi</button>') + '</main>'; return; }
-  if (DEMO) { var u = ['demo-skema', 'demo-konten', 'demo-logika', 'demo']; u.reduce(function (p, n) { return p.then(function () { return muatSkrip('./js/' + n + '.js'); }); }, Promise.resolve()).then(mulai, galat); } else mulai();
+  if (!window.APP_CONFIG) {                       // config.js salah tulis: baca sebagai teks dan ambil URL-nya
+    AKSI.muatUlang = function () { location.reload(); };
+    var gagalConfig = function (p) { $('#app').innerHTML = '<main id="isi" style="padding-top:20vh">' + kosong(p, '<button class="t" data-a="muatUlang">Coba lagi</button>') + '</main>'; };
+    fetch('./js/config.js', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { CFG.GAS_URL = cariUrl(t); if (CFG.GAS_URL) mulai(); else gagalConfig('Berkas js/config.js tidak ada atau salah tulis. Tempel ulang isinya dari panduan, langkah B2.'); }, function () { gagalConfig('Pengaturan aplikasi belum termuat. Periksa internet lalu coba lagi.'); });
+  } else if (DEMO) { var u = ['demo-skema', 'demo-konten', 'demo-logika', 'demo']; u.reduce(function (p, n) { return p.then(function () { return muatSkrip('./js/' + n + '.js'); }); }, Promise.resolve()).then(mulai, galat); } else mulai();
   if ('serviceWorker' in navigator && !/[?&]tanpa-sw/.test(location.search)) window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () { }); });
 })();
