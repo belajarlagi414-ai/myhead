@@ -1,0 +1,26 @@
+/* audio.js — suara dibuat langsung oleh aplikasi (tanpa berkas musik berlisensi). Volume dibatasi, berhenti otomatis, fade-out. */
+var Suara = {
+  ctx: null, induk: null, src: null, id: '', vol: Math.min(100, Math.max(0, +(pref('volume') || 30))), bisu: false, maks: 0.7, buf: {}, LR: 22050,
+  siap: function () { if (!this.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return false; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { } this.ctx = new C(); this.induk = this.ctx.createGain(); this.induk.gain.value = 0; var k = this.ctx.createDynamicsCompressor(); k.threshold.value = -18; k.ratio.value = 12; this.induk.connect(k); k.connect(this.ctx.destination); } if (this.ctx.state !== 'running') this.ctx.resume(); return true; },
+  level: function () { return this.bisu ? 0 : this.vol / 100 * 0.4 * this.maks; },                          // batas atas aplikasi (PG-5)
+  atur: function (v) { this.vol = +v; pref('volume', v); if (this.src) this.induk.gain.setTargetAtTime(this.level(), this.ctx.currentTime, .08); },
+  putar: function (a) {
+    var self = this; if (!a || !this.siap()) return Promise.resolve(); if (this.src && this.id === a.audio_id) return Promise.resolve(); this.henti(true); this.id = a.audio_id; this.maks = Math.min(1, a.volume_maks || .7); clearTimeout(this.oto); this.oto = setTimeout(function () { self.pudar(8); }, 30 * 6e4);
+    return this.muat(a).then(function (b) { if (self.id !== a.audio_id) return; var s = self.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(self.induk); s.start(); self.src = s; var g = self.induk.gain; g.cancelScheduledValues(self.ctx.currentTime); g.setValueAtTime(0, self.ctx.currentTime); g.setTargetAtTime(self.level(), self.ctx.currentTime, 1); }).catch(function () { self.id = ''; toast('Audio tidak dapat diputar.', 'galat'); });
+  },
+  pudar: function (d) { var s = this.src, self = this; if (!s) return; var n = this.ctx.currentTime; this.induk.gain.cancelScheduledValues(n); this.induk.gain.setTargetAtTime(0, n, (d || 4) / 4); this.src = null; this.id = ''; clearTimeout(this.oto); setTimeout(function () { try { s.stop(); } catch (e) { } if (!self.src && self.ctx.state === 'running' && !Latihan.s) self.ctx.suspend(); }, (d || 4) * 1000 + 300); },
+  henti: function () { clearTimeout(this.oto); if (this.src) { try { this.src.stop(); } catch (e) { } this.src = null; this.induk.gain.cancelScheduledValues(0); this.induk.gain.value = 0; } this.id = ''; },
+  lonceng: function () { if (!this.siap()) return; var c = this.ctx, t = c.currentTime + .1, o = c.createGain(); o.gain.value = Math.max(.05, Math.min(.12, this.vol / 100 * .2)); o.connect(c.destination); [[523.25, 0], [659.25, .35], [783.99, .7]].forEach(function (n) { var s = c.createOscillator(), g = c.createGain(); s.frequency.value = n[0]; g.gain.setValueAtTime(0, t + n[1]); g.gain.linearRampToValueAtTime(1, t + n[1] + .04); g.gain.exponentialRampToValueAtTime(.001, t + n[1] + 2); s.connect(g); g.connect(o); s.start(t + n[1]); s.stop(t + n[1] + 2.1); }); },
+  muat: function (a) { var self = this, k = a.url; if (this.buf[k]) return Promise.resolve(this.buf[k]); var p = k.indexOf('synth:') === 0 ? Promise.resolve(this.buat(k.slice(6))) : fetch(k).then(function (r) { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then(function (b) { return new Promise(function (ok, no) { self.ctx.decodeAudioData(b, ok, no); }); }); return p.then(function (b) { self.buf[k] = b; return b; }); },
+  buat: function (jenis) {
+    var R = this.LR, dtk = jenis === 'lullaby' ? 48 : jenis === 'ombak' ? 20 : 12, n = R * dtk, x = new Float32Array(n), i;
+    if (jenis === 'lullaby') {                                                                               // melodi orisinal, 3/4, tempo 60
+      var N = { c: 261.63, d: 293.66, e: 329.63, g: 392, a: 440, C: 523.25 }, lagu = 'g2e1 d3 c2d1 e3 g2a1 g3 e2d1 c3 e2g1 a3 g2e1 d3 c2e1 d2c1 d1e1g1 c3'.split(' '), t = 0;
+      var nada = function (f, mulai, kuat, lama) { var s0 = Math.floor(mulai * R), m = Math.floor(lama * R); for (var j = 0; j < m; j++) { var w = j / R, env = Math.min(1, w / .03) * Math.exp(-w * 1.5); x[(s0 + j) % n] += kuat * env * (Math.sin(6.28318 * f * w) + .25 * Math.sin(12.56637 * f * w) * Math.exp(-w * 2)); } };
+      lagu.forEach(function (bar, b) { bar.replace(/([a-gC])(\d)/g, function (_, h, d) { nada(N[h], t, .2, 3.6); t += +d; }); nada([130.81, 196, 174.61, 196][b % 4], b * 3, .1, 4); nada([164.81, 246.94, 220, 246.94][b % 4], b * 3 + 1, .05, 3); });
+    } else {
+      var cok = 0, lp = 0, lp2 = 0, ek = R; for (i = 0; i < n + ek; i++) { var w = Math.random() * 2 - 1, v; cok = (cok + .02 * w) / 1.02; if (jenis === 'hujan') { lp += .35 * (w - lp); lp2 += .05 * (lp - lp2); v = (lp - lp2) * .28 + cok * .5; } else if (jenis === 'ombak') { lp += .12 * (w - lp); v = (cok * 1.6 + lp * .22) * (.3 + .7 * Math.pow(.5 - .5 * Math.cos(6.28318 * i / (R * 10)), 1.4)); } else v = cok * 2; if (i < n) x[i] = v; else { var q = (i - n) / ek; x[i - n] = x[i - n] * Math.sqrt(q) + v * Math.sqrt(1 - q); } }   // sambungan dibaurkan agar tidak terdengar putus
+    }
+    var b = this.ctx.createBuffer(1, n, R); if (b.copyToChannel) b.copyToChannel(x, 0); else b.getChannelData(0).set(x); return b;
+  }
+};
